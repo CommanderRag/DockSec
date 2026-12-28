@@ -1,6 +1,8 @@
 name: DockSec fix-PR
 
 on:
+  push:
+    branches: [fix-pr-mode]
   schedule:
     - cron: '0 9 * * 1'     # every Monday 09:00 UTC
   workflow_dispatch:         # manual trigger — this is how you'll test it
