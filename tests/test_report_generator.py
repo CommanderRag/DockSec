@@ -102,6 +102,8 @@ def test_csv_header_row_is_correct(tmp_path, sample_vulnerabilities, sample_scan
         "Status",
         "Target",
         "URL",
+        "KEV",
+        "KEV Due Date",
     ]
     assert header == expected
 
@@ -141,6 +143,8 @@ def test_csv_empty_input_header_only(tmp_path, sample_scan_info):
         "Status",
         "Target",
         "URL",
+        "KEV",
+        "KEV Due Date",
     ]
     assert rows[0] == expected
 
@@ -233,6 +237,36 @@ def test_html_no_unfilled_placeholders(
         content = f.read()
     assert "{{" not in content
     assert "}}" not in content
+
+
+def test_html_shows_an_unrated_box_only_when_needed(tmp_path):
+    rg = ReportGenerator(image_name="test-image", results_dir=str(tmp_path))
+    for severity, shown in (("UNKNOWN", True), ("LOW", False)):
+        path = rg.generate_html_report(make_results([{"Severity": severity}]))
+        with open(path, encoding="utf-8") as f:
+            assert ('severity-label">Unrated' in f.read()) is shown
+
+
+def test_reports_mention_unlisted_unrated_findings(tmp_path, monkeypatch):
+    from fpdf import FPDF
+
+    class PlainPDF(FPDF):
+        def __init__(self):
+            super().__init__()
+            self.set_compression(False)
+
+    monkeypatch.setattr("docksec.report_generator.FPDF", PlainPDF)
+    rg = ReportGenerator(image_name="test-image", results_dir=str(tmp_path))
+    gap = {"code": "NO_SEVERITY_RATING", "message": "29 unrated findings"}
+    results = {**make_results([]), "completeness": {"gaps": [gap]}}
+    paths = rg.generate_all_reports(
+        results, formats=["json", "pdf", "html", "markdown"]
+    )
+    for path in paths.values():
+        with open(path, "rb") as f:
+            content = f.read()
+        assert gap["message"].encode() in content, path
+        assert b"No vulnerabilities found" not in content, path
 
 
 def test_html_special_characters_are_escaped(tmp_path):
@@ -509,7 +543,7 @@ def test_markdown_report_table_includes_fixed_versions(
     with open(output_path, encoding="utf-8") as f:
         content = f.read()
     assert (
-        "| ID | Severity | Package | Installed Version | Fixed Version | Title |"
+        "| ID | Severity | KEV | Package | Installed Version | Fixed Version | Title |"
         in content
     )
     assert "CVE-2023-1234" in content

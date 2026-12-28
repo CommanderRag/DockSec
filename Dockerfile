@@ -69,4 +69,7 @@ COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
 # Set entrypoint
+# Added by docksec --fix: run as a non-root user
+RUN useradd --create-home --shell /bin/false appuser || adduser -D -s /bin/false appuser
+USER appuser
 ENTRYPOINT ["/entrypoint.sh"]
