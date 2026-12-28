@@ -69,4 +69,10 @@ COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
 # Set entrypoint
+# Added by docksec --fix: run as a non-root user
+RUN useradd --create-home --shell /bin/false appuser || adduser -D -s /bin/false appuser
+USER appuser
+# Added by docksec --fix: replace this with a real readiness check
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD [ -d /proc/1 ] || exit 1
 ENTRYPOINT ["/entrypoint.sh"]
